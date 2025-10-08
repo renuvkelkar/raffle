@@ -1,0 +1,375 @@
+import 'dart:math' as math;
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../models/raffle_item.dart';
+import '../providers/raffle_provider.dart';
+
+class SpinningWheel extends ConsumerStatefulWidget {
+  const SpinningWheel({super.key});
+
+  @override
+  ConsumerState<SpinningWheel> createState() => _SpinningWheelState();
+}
+
+class _SpinningWheelState extends ConsumerState<SpinningWheel>
+    with TickerProviderStateMixin {
+  late AnimationController _spinController;
+  late Animation<double> _spinAnimation;
+  RaffleItem? _preSelectedItem;
+  double _targetRotation = 0.0;
+  
+  @override
+  void initState() {
+    super.initState();
+    _spinController = AnimationController(
+      duration: const Duration(seconds: 3),
+      vsync: this,
+    );
+    
+    _spinAnimation = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(CurvedAnimation(
+      parent: _spinController,
+      curve: Curves.decelerate,
+    ));
+    
+    _spinController.addStatusListener(_onSpinStatusChanged);
+    
+    // Initialize with a default target rotation
+    _targetRotation = 0.0;
+  }
+
+  @override
+  void dispose() {
+    _spinController.removeStatusListener(_onSpinStatusChanged);
+    _spinController.dispose();
+    super.dispose();
+  }
+
+  void _onSpinStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.completed) {
+      if (_preSelectedItem != null) {
+        ref.read(raffleProvider.notifier).stopSpin(_preSelectedItem!, _targetRotation);
+        _preSelectedItem = null;
+      }
+    }
+  }
+
+  void _startSpin() {
+    final raffleState = ref.read(raffleProvider);
+    if (raffleState.items.isEmpty) return;
+    
+    // First, randomly select an item
+    final random = math.Random();
+    _preSelectedItem = raffleState.items[random.nextInt(raffleState.items.length)];
+    
+    // Calculate the target rotation to land on the selected item
+    final itemAngle = 2 * math.pi / raffleState.items.length;
+    final selectedIndex = raffleState.items.indexOf(_preSelectedItem!);
+    
+    // Calculate the angle where the selected item should be (pointing to 12 o'clock)
+    // We want the selected item to be at the top when the wheel stops
+    final targetAngle = -selectedIndex * itemAngle;
+    
+    // Add multiple full rotations for visual effect (5-8 full rotations)
+    final baseRotations = 5 + random.nextInt(4); // 5 to 8 rotations
+    _targetRotation = baseRotations * 2 * math.pi + targetAngle;
+    
+    ref.read(raffleProvider.notifier).startSpin();
+    _spinController.reset();
+    _spinController.forward();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final raffleState = ref.watch(raffleProvider);
+    final items = raffleState.items;
+    
+    if (items.isEmpty) {
+      return Container(
+        width: 300,
+        height: 300,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Colors.grey[300],
+          border: Border.all(color: Colors.grey, width: 3),
+        ),
+        child: const Center(
+          child: Text(
+            'Add items to start spinning!',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: Colors.grey,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            // Wheel
+            AnimatedBuilder(
+              animation: _spinAnimation,
+              builder: (context, child) {
+                return Transform.rotate(
+                  angle: _spinAnimation.value * _targetRotation,
+                  child: CustomPaint(
+                    size: const Size(300, 300),
+                    painter: WheelPainter(items: items),
+                  ),
+                );
+              },
+            ),
+            
+            // Pointer
+            Positioned(
+              top: 0,
+              child: Container(
+                width: 0,
+                height: 0,
+                decoration: const BoxDecoration(
+                  color: Colors.red,
+                ),
+                child: CustomPaint(
+                  size: const Size(20, 30),
+                  painter: PointerPainter(),
+                ),
+              ),
+            ),
+            
+            // Center circle
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white,
+                border: Border.all(color: Colors.grey, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.2),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        
+        const SizedBox(height: 30),
+        
+        // Spin button
+        ElevatedButton(
+          onPressed: raffleState.isSpinning ? null : _startSpin,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.blue,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 15),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(25),
+            ),
+          ),
+          child: raffleState.isSpinning
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
+                )
+              : const Text(
+                  'SPIN!',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+        ),
+        
+        // Result display
+        if (raffleState.selectedItem != null) ...[
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: raffleState.selectedItem!.color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: raffleState.selectedItem!.color,
+                width: 2,
+              ),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  '🎉 Congratulations! 🎉',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: raffleState.selectedItem!.color,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      raffleState.selectedItem!.emoji,
+                      style: const TextStyle(fontSize: 30),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      'You won: ${raffleState.selectedItem!.name}',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: raffleState.selectedItem!.color,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class WheelPainter extends CustomPainter {
+  final List<RaffleItem> items;
+
+  WheelPainter({required this.items});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (items.isEmpty) return;
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 5;
+    final sweepAngle = 2 * math.pi / items.length;
+
+    // Draw wheel segments
+    for (int i = 0; i < items.length; i++) {
+      final startAngle = i * sweepAngle - math.pi / 2;
+      final item = items[i];
+
+      // Draw segment
+      final segmentPaint = Paint()
+        ..color = item.color
+        ..style = PaintingStyle.fill;
+
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle,
+        sweepAngle,
+        true,
+        segmentPaint,
+      );
+
+      // Draw segment border
+      final borderPaint = Paint()
+        ..color = Colors.black
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2;
+
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle,
+        sweepAngle,
+        true,
+        borderPaint,
+      );
+
+      // Draw item text
+      final textAngle = startAngle + sweepAngle / 2;
+      final textOffset = Offset(
+        center.dx + (radius * 0.7) * math.cos(textAngle),
+        center.dy + (radius * 0.7) * math.sin(textAngle),
+      );
+
+      final textPainter = TextPainter(
+        text: TextSpan(
+          text: item.emoji,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      );
+
+      textPainter.layout();
+      textPainter.paint(
+        canvas,
+        Offset(
+          textOffset.dx - textPainter.width / 2,
+          textOffset.dy - textPainter.height / 2,
+        ),
+      );
+
+      // Draw item name
+      final namePainter = TextPainter(
+        text: TextSpan(
+          text: item.name,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: Colors.black,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      );
+
+      namePainter.layout();
+      namePainter.paint(
+        canvas,
+        Offset(
+          textOffset.dx - namePainter.width / 2,
+          textOffset.dy + 15 - namePainter.height / 2,
+        ),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+class PointerPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.red
+      ..style = PaintingStyle.fill;
+
+    final path = Path();
+    path.moveTo(size.width / 2, 0);
+    path.lineTo(size.width, size.height);
+    path.lineTo(0, size.height);
+    path.close();
+
+    canvas.drawPath(path, paint);
+
+    // Add border
+    final borderPaint = Paint()
+      ..color = Colors.red[800]!
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+
+    canvas.drawPath(path, borderPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
