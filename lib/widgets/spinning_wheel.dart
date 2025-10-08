@@ -111,6 +111,47 @@ class _SpinningWheelState extends ConsumerState<SpinningWheel>
 
     return Column(
       children: [
+        // Fixed-height winner area to prevent layout shift
+        Container(
+          height: 56,
+          alignment: Alignment.center,
+          decoration: raffleState.selectedItem == null
+              ? null
+              : BoxDecoration(
+                  color: raffleState.selectedItem!.color.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: raffleState.selectedItem!.color,
+                    width: 2,
+                  ),
+                ),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: raffleState.selectedItem == null
+              ? const SizedBox.shrink()
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('🎉', style: TextStyle(fontSize: 20)),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'You won: ${raffleState.selectedItem!.emoji} ${raffleState.selectedItem!.name}',
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: raffleState.selectedItem!.color,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('🎉', style: TextStyle(fontSize: 20)),
+                  ],
+                ),
+        ),
+        const SizedBox(height: 16),
+        
         Stack(
           alignment: Alignment.center,
           children: [
@@ -194,53 +235,6 @@ class _SpinningWheelState extends ConsumerState<SpinningWheel>
                   ),
                 ),
         ),
-        
-        // Result display
-        if (raffleState.selectedItem != null) ...[
-          const SizedBox(height: 20),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: raffleState.selectedItem!.color.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(
-                color: raffleState.selectedItem!.color,
-                width: 2,
-              ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  '🎉 Congratulations! 🎉',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: raffleState.selectedItem!.color,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      raffleState.selectedItem!.emoji,
-                      style: const TextStyle(fontSize: 30),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'You won: ${raffleState.selectedItem!.name}',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: raffleState.selectedItem!.color,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
       ],
     );
   }
