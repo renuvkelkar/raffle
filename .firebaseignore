@@ -1,0 +1,27 @@
+# Firebase ignore file
+.git
+.gitignore
+.firebaserc
+firebase.json
+firebase-debug.log
+firestore-debug.log
+README.md
+.vscode
+.idea
+*.iml
+*.ipr
+*.iws
+.DS_Store
+Thumbs.db
+android/
+ios/
+linux/
+macos/
+windows/
+test/
+analysis_options.yaml
+pubspec.lock
+.dart_tool/
+build/
+!build/web/
+

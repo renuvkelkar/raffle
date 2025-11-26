@@ -1,4 +1,4 @@
-package com.example.raffle
+package app.codemagic.raffle
 
 import io.flutter.embedding.android.FlutterActivity
 

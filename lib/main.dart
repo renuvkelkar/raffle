@@ -35,6 +35,7 @@ class RaffleHomePage extends ConsumerWidget {
     ref.watch(raffleProvider);
     
     return Scaffold(
+      backgroundColor: Colors.black,
       appBar: AppBar(
         title: const Text(
           '🎯 Raffle Wheel',
@@ -65,16 +66,17 @@ class RaffleHomePage extends ConsumerWidget {
           ),
         ],
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Wheel Section - Centered and sized for screen
-              const SpinningWheel(),
-            ],
-          ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            // Wheel Section
+            const SpinningWheel(),
+            
+            // Spacer below wheel
+            const SizedBox(height: 16),
+            
+          ],
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:audioplayers/audioplayers.dart';
 import '../models/raffle_item.dart';
 import '../providers/raffle_provider.dart';
 
@@ -17,6 +18,7 @@ class _SpinningWheelState extends ConsumerState<SpinningWheel>
   late Animation<double> _spinAnimation;
   RaffleItem? _preSelectedItem;
   double _targetRotation = 0.0;
+  final AudioPlayer _audioPlayer = AudioPlayer();
   
   @override
   void initState() {
@@ -44,6 +46,7 @@ class _SpinningWheelState extends ConsumerState<SpinningWheel>
   void dispose() {
     _spinController.removeStatusListener(_onSpinStatusChanged);
     _spinController.dispose();
+    _audioPlayer.dispose();
     super.dispose();
   }
 
@@ -53,6 +56,49 @@ class _SpinningWheelState extends ConsumerState<SpinningWheel>
         ref.read(raffleProvider.notifier).stopSpin(_preSelectedItem!, _targetRotation);
         _preSelectedItem = null;
       }
+      // Stop the spinning sound
+      _audioPlayer.stop();
+    }
+  }
+  
+  Future<void> _playSpinSound() async {
+    try {
+      // Set loop mode before playing for continuous drum roll
+      await _audioPlayer.setReleaseMode(ReleaseMode.loop);
+      
+      // Try to play drum roll from assets first
+      try {
+        await _audioPlayer.play(AssetSource('sounds/drum-roll-sound-effect-278576.mp3'), volume: 0.7);
+        debugPrint('Playing drum roll from assets');
+        return;
+      } catch (e) {
+        debugPrint('Asset sound not found, trying online sources: $e');
+      }
+      
+      // Fallback: Use reliable drum roll sound URLs
+      // Try multiple sources for better reliability
+      final drumRollSources = [
+        'https://assets.mixkit.co/sfx/download/mixkit-drum-roll-477.mp3',
+        'https://www.soundjay.com/misc/sounds/drum-roll-01.wav',
+        'https://freesound.org/data/previews/316/316847_5123456-lq.mp3',
+      ];
+      
+      for (final url in drumRollSources) {
+        try {
+          await _audioPlayer.play(UrlSource(url), volume: 0.6);
+          debugPrint('Playing drum roll from: $url');
+          return;
+        } catch (e) {
+          debugPrint('Failed to play from $url: $e');
+          continue;
+        }
+      }
+      
+      // If all URLs fail, log the error
+      debugPrint('All drum roll sources failed. Please add assets/sounds/drumroll.mp3');
+      
+    } catch (e) {
+      debugPrint('Sound initialization error: $e');
     }
   }
 
@@ -79,6 +125,9 @@ class _SpinningWheelState extends ConsumerState<SpinningWheel>
     ref.read(raffleProvider.notifier).startSpin();
     _spinController.reset();
     _spinController.forward();
+    
+    // Play spinning sound
+    _playSpinSound();
   }
 
   @override
@@ -88,8 +137,8 @@ class _SpinningWheelState extends ConsumerState<SpinningWheel>
     
     if (items.isEmpty) {
       return Container(
-        width: 300,
-        height: 300,
+        width: 650,
+        height: 650,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: Colors.grey[300],
@@ -162,7 +211,7 @@ class _SpinningWheelState extends ConsumerState<SpinningWheel>
                 return Transform.rotate(
                   angle: _spinAnimation.value * _targetRotation,
                   child: CustomPaint(
-                    size: const Size(300, 300),
+                    size: const Size(650, 650),
                     painter: WheelPainter(items: items),
                   ),
                 );
@@ -179,7 +228,7 @@ class _SpinningWheelState extends ConsumerState<SpinningWheel>
                   color: Colors.red,
                 ),
                 child: CustomPaint(
-                  size: const Size(20, 30),
+                  size: const Size(43, 65),
                   painter: PointerPainter(),
                 ),
               ),
@@ -187,8 +236,8 @@ class _SpinningWheelState extends ConsumerState<SpinningWheel>
             
             // Center circle
             Container(
-              width: 40,
-              height: 40,
+              width: 87,
+              height: 87,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.white,
@@ -296,7 +345,7 @@ class WheelPainter extends CustomPainter {
         text: TextSpan(
           text: item.emoji,
           style: const TextStyle(
-            fontSize: 24,
+            fontSize: 40,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -304,11 +353,12 @@ class WheelPainter extends CustomPainter {
       );
 
       textPainter.layout();
+      // Position emoji higher up
       textPainter.paint(
         canvas,
         Offset(
           textOffset.dx - textPainter.width / 2,
-          textOffset.dy - textPainter.height / 2,
+          textOffset.dy - textPainter.height / 2 - 20,
         ),
       );
 
@@ -317,7 +367,7 @@ class WheelPainter extends CustomPainter {
         text: TextSpan(
           text: item.name,
           style: const TextStyle(
-            fontSize: 12,
+            fontSize: 18,
             fontWeight: FontWeight.w500,
             color: Colors.black,
           ),
@@ -326,11 +376,12 @@ class WheelPainter extends CustomPainter {
       );
 
       namePainter.layout();
+      // Position text lower down with more spacing
       namePainter.paint(
         canvas,
         Offset(
           textOffset.dx - namePainter.width / 2,
-          textOffset.dy + 15 - namePainter.height / 2,
+          textOffset.dy + 30 - namePainter.height / 2,
         ),
       );
     }

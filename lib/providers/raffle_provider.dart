@@ -1,5 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+
 import '../models/raffle_item.dart';
+
 
 // State for the raffle wheel
 class RaffleState {
@@ -9,7 +11,7 @@ class RaffleState {
   final double currentRotation;
 
   const RaffleState({
-    this.items = const [],
+    this.items = const <RaffleItem>[],
     this.isSpinning = false,
     this.selectedItem,
     this.currentRotation = 0.0,
@@ -32,14 +34,7 @@ class RaffleState {
 
 // Raffle state notifier
 class RaffleNotifier extends StateNotifier<RaffleState> {
-  RaffleNotifier() : super(const RaffleState()) {
-    // Initialize with default items
-    _initializeWithDefaultItems();
-  }
-
-  void _initializeWithDefaultItems() {
-    state = state.copyWith(items: DefaultRaffleItems.items);
-  }
+  RaffleNotifier() : super(RaffleState(items: DefaultRaffleItems.items));
 
   void addItem(RaffleItem item) {
     state = state.copyWith(items: [...state.items, item]);
@@ -56,8 +51,8 @@ class RaffleNotifier extends StateNotifier<RaffleState> {
   }
 
   void resetToDefaults() {
-    _initializeWithDefaultItems();
-    state = state.copyWith(
+    state = RaffleState(
+      items: DefaultRaffleItems.items,
       isSpinning: false,
       selectedItem: null,
       currentRotation: 0.0,
@@ -66,7 +61,7 @@ class RaffleNotifier extends StateNotifier<RaffleState> {
 
   void startSpin() {
     if (state.items.isEmpty) return;
-    
+
     state = state.copyWith(
       isSpinning: true,
       selectedItem: null,
@@ -90,7 +85,9 @@ class RaffleNotifier extends StateNotifier<RaffleState> {
   }
 }
 
+
 // Provider for raffle state
 final raffleProvider = StateNotifierProvider<RaffleNotifier, RaffleState>(
   (ref) => RaffleNotifier(),
 );
+
