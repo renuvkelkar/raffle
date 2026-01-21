@@ -31,7 +31,7 @@ android {
     }
      defaultConfig {
         applicationId = "app.codemagic.raffle"
-        minSdk = flutter.minSdkVersion                       // 👈 IMPORTANT
+        minSdk = flutter.minSdkVersion                       
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
